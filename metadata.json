@@ -1,0 +1,6 @@
+{
+  "name": "Def Jam Mod Studio",
+  "description": "Offline GameCube ISO/RVZ analyzer, FST browser, backup manager, and modular modding studio for Def Jam.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

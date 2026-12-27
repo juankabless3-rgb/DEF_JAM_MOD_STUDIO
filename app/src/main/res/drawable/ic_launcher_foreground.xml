@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Outer forged hex badge -->
+    <path
+        android:pathData="M54,23 L81,38.5 L81,69.5 L54,85 L27,69.5 L27,38.5 Z"
+        android:fillColor="#181D26"
+        android:strokeColor="#FF6B00"
+        android:strokeWidth="3.5" />
+    <!-- GameCube-inspired optical disc silhouette -->
+    <path
+        android:pathData="M54,34 A20,20 0 1,0 54,74 A20,20 0 1,0 54,34 Z M54,46.5 A7.5,7.5 0 1,1 54,61.5 A7.5,7.5 0 1,1 54,46.5 Z"
+        android:fillType="evenOdd"
+        android:fillColor="#FF7A1A" />
+    <!-- Precision optical data notches -->
+    <path
+        android:pathData="M54,37 L67,44.5 L61.5,47.8 L54,43.5 Z"
+        android:fillColor="#181D26" />
+    <path
+        android:pathData="M54,71 L41,63.5 L46.5,60.2 L54,64.5 Z"
+        android:fillColor="#181D26" />
+    <!-- Center core pulse dot -->
+    <path
+        android:pathData="M54,50 A4,4 0 1,0 54,58 A4,4 0 1,0 54,50 Z"
+        android:fillColor="#F3F6FA" />
+</vector>
