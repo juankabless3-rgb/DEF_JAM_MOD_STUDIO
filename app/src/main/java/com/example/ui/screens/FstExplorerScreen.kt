@@ -148,17 +148,23 @@ fun FstExplorerScreen(
     var multiSelectMode by remember { mutableStateOf(false) }
     val selectedIds = remember(activeDisc?.id) { mutableStateListOf<Int>() }
     var inspectedEntry by remember { mutableStateOf<FstEntry?>(null) }
+    // Keep the selected FST entry independently of the inspector sheet lifecycle.
+    // The sheet is dismissed while the system document picker is in the foreground.
+    var pendingCompareEntry by remember { mutableStateOf<FstEntry?>(null) }
+    var pendingReplacementEntry by remember { mutableStateOf<FstEntry?>(null) }
 
     val compareLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument(),
     ) { uri ->
-        val target = inspectedEntry
+        val target = pendingCompareEntry
+        pendingCompareEntry = null
         if (uri != null && target != null) onCompareEntry(target, uri)
     }
     val stageReplaceLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument(),
     ) { uri ->
-        val target = inspectedEntry
+        val target = pendingReplacementEntry
+        pendingReplacementEntry = null
         if (uri != null && target != null) onStageReplacement(target, uri)
     }
 
@@ -615,8 +621,14 @@ fun FstExplorerScreen(
                 comparison = uiState.comparisonResult,
                 isBusy = uiState.isBusy,
                 onExtract = { onExtractEntry(entry) },
-                onCompareExternal = { compareLauncher.launch(arrayOf("*/*")) },
-                onStageReplace = { stageReplaceLauncher.launch(arrayOf("*/*")) },
+                onCompareExternal = {
+                    pendingCompareEntry = entry
+                    compareLauncher.launch(arrayOf("*/*"))
+                },
+                onStageReplace = {
+                    pendingReplacementEntry = entry
+                    stageReplaceLauncher.launch(arrayOf("*/*"))
+                },
             )
         }
     }
