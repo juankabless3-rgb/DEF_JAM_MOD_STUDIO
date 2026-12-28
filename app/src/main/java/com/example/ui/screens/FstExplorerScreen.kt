@@ -1,5 +1,7 @@
 package com.example.ui.screens
 
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.rememberCoroutineScope
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -152,6 +154,8 @@ fun FstExplorerScreen(
     // The sheet is dismissed while the system document picker is in the foreground.
     var pendingCompareEntry by remember { mutableStateOf<FstEntry?>(null) }
     var pendingReplacementEntry by remember { mutableStateOf<FstEntry?>(null) }
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val scope = rememberCoroutineScope()
 
     val compareLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument(),
@@ -612,7 +616,7 @@ fun FstExplorerScreen(
                 inspectedEntry = null
                 onClearInspector()
             },
-            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+            sheetState = sheetState,
             containerColor = ObsidianElevated,
         ) {
             ResourceInspectorSheet(
@@ -623,11 +627,21 @@ fun FstExplorerScreen(
                 onExtract = { onExtractEntry(entry) },
                 onCompareExternal = {
                     pendingCompareEntry = entry
-                    compareLauncher.launch(arrayOf("*/*"))
+                    scope.launch {
+                        sheetState.hide()
+                        inspectedEntry = null
+                        onClearInspector()
+                        compareLauncher.launch(arrayOf("*/*"))
+                    }
                 },
                 onStageReplace = {
                     pendingReplacementEntry = entry
-                    stageReplaceLauncher.launch(arrayOf("*/*"))
+                    scope.launch {
+                        sheetState.hide()
+                        inspectedEntry = null
+                        onClearInspector()
+                        stageReplaceLauncher.launch(arrayOf("*/*"))
+                    }
                 },
             )
         }
