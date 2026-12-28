@@ -21,6 +21,7 @@ data class IsoBuildReport(
     val newFstSize: Long,
     val integrityValid: Boolean,
     val warnings: List<String>,
+    val executablePatchApplied: Boolean = false,
 )
 
 /**
@@ -38,6 +39,7 @@ object GameCubeIsoBuilder {
         sourceIso: File,
         outputIso: File,
         replacementsByFstPath: Map<String, File>,
+        patchedMainDol: File? = null,
         onProgress: (HashProgress) -> Unit = {},
     ): Result<IsoBuildReport> = runCatching {
         require(sourceIso.exists() && sourceIso.isFile) { "ISO origen no encontrada." }
@@ -54,6 +56,14 @@ object GameCubeIsoBuilder {
             require(parsedHeader.hasValidGameCubeMagic) { "Firma GameCube inválida (esperado 0xC2339F3D)." }
             require(parsedHeader.fstOffset > 0L && parsedHeader.fstSize > 0L) { "Offsets FST inválidos." }
             require(parsedHeader.fstOffset + parsedHeader.fstSize <= srcSize) { "Tabla FST fuera de límites." }
+
+            if (patchedMainDol != null) {
+                require(patchedMainDol.isFile) { "main.dol parcheado no encontrado." }
+                val dolInfo = GameCubeDolExtractor.inspect( sourceIso ).getOrThrow()
+                require(patchedMainDol.length() == dolInfo.sizeBytes) {
+                    "El main.dol parcheado debe conservar exactamente el tamaño original."
+                }
+            }
 
             val origFstOffset = parsedHeader.fstOffset
             val origFstSize = parsedHeader.fstSize.toInt()
@@ -96,6 +106,22 @@ object GameCubeIsoBuilder {
                         outRaf.write(buf, 0, n)
                         copiedSys += n
                         onProgress(HashProgress(copiedSys.coerceAtMost(totalWork), totalWork, "Copiando sistema (DOL/Apploader)"))
+                    }
+
+                    // Optional same-size executable patch. The original ISO remains read-only.
+                    if (patchedMainDol != null) {
+                        val dolInfo = GameCubeDolExtractor.inspect(sourceIso).getOrThrow()
+                        RandomAccessFile(patchedMainDol, "r").use { dolInput ->
+                            outRaf.seek(dolInfo.discOffset)
+                            var remaining = dolInfo.sizeBytes
+                            while (remaining > 0L) {
+                                currentCoroutineContext().ensureActive()
+                                val n = minOf(CHUNK_SIZE.toLong(), remaining).toInt()
+                                dolInput.readFully(buf, 0, n)
+                                outRaf.write(buf, 0, n)
+                                remaining -= n
+                            }
+                        }
                     }
 
                     // 2. Stream every FST file aligned to 32 bytes; inject staged replacements
@@ -199,6 +225,7 @@ object GameCubeIsoBuilder {
                 newFstSize = newFstBytes.size.toLong(),
                 integrityValid = verify.integrityValid,
                 warnings = warnings + verify.warnings,
+                executablePatchApplied = patchedMainDol != null,
             )
         }
     }
