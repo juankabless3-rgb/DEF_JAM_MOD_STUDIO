@@ -115,6 +115,7 @@ fun HomeScreen(
     onRemoveDisc: (DiscImageRecord) -> Unit,
     onOpenEditor: (EditorModuleId) -> Unit,
     onOpenFst: () -> Unit,
+    onScanResources: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val activeDisc = uiState.activeDisc
@@ -263,6 +264,16 @@ fun HomeScreen(
                     dolHeader = uiState.dolHeader,
                     isBusy = uiState.isBusy,
                     onAnalyzeRom = onAnalyzeRom,
+                )
+            }
+
+            // Automatic resource catalog
+            item(key = "resource_scan") {
+                ResourceScanCard(
+                    report = uiState.resourceScanReport,
+                    isScanning = uiState.isResourceScanning,
+                    enabled = uiState.fstResult != null && !uiState.isBusy,
+                    onScan = onScanResources,
                 )
             }
 
