@@ -61,10 +61,19 @@ jobs:
       - name: Build debug APK
         run: ./gradlew --no-daemon assembleDebug
 
-      - name: Upload APK
+      - name: Prepare installable APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          APK="$(find app/build/outputs/apk/debug -maxdepth 1 -type f -name "*.apk" -print -quit)"
+          test -n "$APK"
+          cp "$APK" dist/DefJamModStudio-debug.apk
+          sha256sum dist/DefJamModStudio-debug.apk
+      - name: Upload installable APK
         uses: actions/upload-artifact@v4
         with:
-          name: DEF-JAM-MOD-STUDIO-debug
-          path: app/build/outputs/apk/debug/*.apk
+          name: DEF-JAM-MOD-STUDIO-installable-APK
+          path: dist/DefJamModStudio-debug.apk
           if-no-files-found: error
           retention-days: 14
