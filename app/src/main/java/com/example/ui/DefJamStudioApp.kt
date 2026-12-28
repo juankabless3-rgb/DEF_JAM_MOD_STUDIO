@@ -305,6 +305,7 @@ fun DefJamStudioApp(
                             onRemoveDisc = { disc -> viewModel.removeDisc(disc) },
                             onOpenEditor = openEditor,
                             onOpenFst = { navigateToTab(StudioRoutes.FST) },
+                            onScanResources = { viewModel.scanActiveDiscResources() },
                         )
                     }
 
