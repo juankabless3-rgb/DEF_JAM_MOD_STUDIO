@@ -16,7 +16,6 @@ object BigArchiveEditor {
         val magic: String,
         val declaredSize: Long,
         val dataOffset: Long,
-        val reserved: ByteArray,
         val entries: List<Entry>,
         private val source: ByteArray,
     ) {
@@ -64,7 +63,6 @@ object BigArchiveEditor {
             writeU32(out, cursor)
             writeU32(out, entries.size.toLong())
             writeU32(out, dataStart)
-            out.write(reserved.copyOf(4))
             entries.forEachIndexed { index, _ ->
                 writeU32(out, offsets[index])
                 writeU32(out, payloads[index].size.toLong())
@@ -113,7 +111,7 @@ object BigArchiveEditor {
             }
         }
         require(pos <= dataOffset) { "La tabla de entradas excede el offset de datos." }
-        return Archive(magic, declaredSize, dataOffset, bytes.copyOfRange(12, 16), entries, bytes.copyOf())
+        return Archive(magic, declaredSize, dataOffset, entries, bytes.copyOf())
     }
 
     private fun u32(bytes: ByteArray, offset: Int): Long {
