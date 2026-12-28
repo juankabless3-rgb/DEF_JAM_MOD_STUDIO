@@ -11,6 +11,7 @@ import com.example.core.disc.FormatUtils.toHexUpper
 import com.example.core.disc.ResourceInspectionReport
 import com.example.core.iso.GameCubeIsoBuilder
 import com.example.core.iso.IsoBuildReport
+import com.example.core.mod.AutomaticResourceScanner
 import com.example.core.mod.ModConflict
 import com.example.core.mod.ModPackageEngine
 import com.example.core.mod.ModPackageValidation
@@ -63,6 +64,8 @@ data class StudioUiState(
     val dolHeader: DolHeaderInfo? = null,
     val inspectedResource: ResourceInspectionReport? = null,
     val comparisonResult: BinaryComparisonResult? = null,
+    val resourceScanReport: AutomaticResourceScanner.Report? = null,
+    val isResourceScanning: Boolean = false,
     val fstResult: FstParseResult? = null,
     val isFstLoading: Boolean = false,
     val fstError: String? = null,
@@ -82,6 +85,8 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
     private val _dolHeader = MutableStateFlow<DolHeaderInfo?>(null)
     private val _inspectedResource = MutableStateFlow<ResourceInspectionReport?>(null)
     private val _comparisonResult = MutableStateFlow<BinaryComparisonResult?>(null)
+    private val _resourceScanReport = MutableStateFlow<AutomaticResourceScanner.Report?>(null)
+    private val _isResourceScanning = MutableStateFlow(false)
     private val _storageStats = MutableStateFlow(discFileReader.getDeviceStorageStats())
     private val _activeOperation = MutableStateFlow<HashProgress?>(null)
     private val _lastPackageValidation = MutableStateFlow<ModPackageValidation?>(null)
@@ -127,9 +132,10 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
             _dolHeader,
             _inspectedResource,
             _comparisonResult,
+            _resourceScanReport,
             modManagerFlow,
-        ) { mods, dol, report, cmp, mm ->
-            QuadState(mods, dol, report, cmp, mm)
+        ) { mods, dol, report, cmp, scan, mm ->
+            QuadState(mods, dol, report, cmp, scan, mm)
         }
 
         uiState = combine(
@@ -168,6 +174,8 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                 dolHeader = extras.dol,
                 inspectedResource = extras.report,
                 comparisonResult = extras.comparison,
+                resourceScanReport = extras.resourceScan,
+                isResourceScanning = _isResourceScanning.value,
                 fstResult = fst,
                 isFstLoading = fstLoading,
                 fstError = fstErr,
@@ -207,6 +215,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         val dol: DolHeaderInfo?,
         val report: ResourceInspectionReport?,
         val comparison: BinaryComparisonResult?,
+        val resourceScan: AutomaticResourceScanner.Report?,
         val mm: ModManagerState,
     )
 
@@ -272,6 +281,37 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                 _fstError.value = null
             }
             emitMessage("Imagen quitada de la biblioteca (archivo original intacto).")
+        }
+    }
+
+    fun scanActiveDiscResources() {
+        val fst = _fstResult.value
+        val disc = uiState.value.activeDisc
+        if (disc == null) {
+            emitMessage("Importa primero una ISO compatible.")
+            return
+        }
+        if (fst == null) {
+            emitMessage("No hay tabla FST disponible. Para RVZ/WIA importa la ISO original.")
+            return
+        }
+        if (_isResourceScanning.value) return
+        viewModelScope.launch {
+            _isResourceScanning.value = true
+            try {
+                val report = withContext(Dispatchers.Default) {
+                    ensureActive()
+                    AutomaticResourceScanner.scan(fst)
+                }
+                _resourceScanReport.value = report
+                emitMessage("Escaneo terminado: ${report.totalFiles} archivos y ${report.candidates.size} candidatos identificados.")
+            } catch (_: CancellationException) {
+                emitMessage("Escaneo cancelado.")
+            } catch (t: Throwable) {
+                emitMessage("Error al escanear recursos: ${t.message ?: "desconocido"}")
+            } finally {
+                _isResourceScanning.value = false
+            }
         }
     }
 
