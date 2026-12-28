@@ -144,6 +144,7 @@ fun FstExplorerScreen(
     val activeDisc = uiState.activeDisc
     val fstResult = uiState.fstResult
     var query by remember { mutableStateOf("") }
+    var exactMatch by remember { mutableStateOf(false) }
     var selectedFilter by remember { mutableStateOf(FstFilterCategory.ALL) }
     var treeMode by remember { mutableStateOf(true) }
     var currentDirIndex by remember(activeDisc?.id) { mutableStateOf(0) }
@@ -179,11 +180,11 @@ fun FstExplorerScreen(
         }
     }
 
-    val filteredEntries by remember(fstResult, query, selectedFilter, treeMode, currentDirEntry) {
+    val filteredEntries by remember(fstResult, query, exactMatch, selectedFilter, treeMode, currentDirEntry) {
         derivedStateOf {
             val raw = fstResult?.entries.orEmpty()
             val trimmed = query.trim().lowercase()
-            val useHierarchy = treeMode && trimmed.isEmpty() && selectedFilter == FstFilterCategory.ALL
+            val useHierarchy = !exactMatch && treeMode && trimmed.isEmpty() && selectedFilter == FstFilterCategory.ALL
             val source = if (useHierarchy && currentDirEntry != null) {
                 val cur = currentDirEntry!!
                 val curPath = cur.fullPath
@@ -208,12 +209,16 @@ fun FstExplorerScreen(
                     }
                 }
                 .filter { entry ->
-                    trimmed.isEmpty() ||
+                    if (trimmed.isEmpty()) return@filter true
+                    if (exactMatch) {
+                        entry.name.equals(trimmed, ignoreCase = true) ||
+                            entry.fullPath.trimEnd('/').equals(trimmed.trimEnd('/'), ignoreCase = true)
+                    } else {
                         entry.name.lowercase().contains(trimmed) ||
-                        entry.fullPath.lowercase().contains(trimmed)
+                            entry.fullPath.lowercase().contains(trimmed)
+                    }
                 }
-                .take(350)
-                .toList()
+                .let { matches -> if (exactMatch) matches.toList() else matches.take(350).toList() }
         }
     }
 
@@ -470,6 +475,37 @@ fun FstExplorerScreen(
                             ),
                             modifier = Modifier.fillMaxWidth().testTag("fst_search_input"),
                         )
+                        Spacer(Modifier.height(6.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            FilterChip(
+                                selected = exactMatch,
+                                onClick = {
+                                    exactMatch = !exactMatch
+                                    treeMode = false
+                                },
+                                label = { Text(if (exactMatch) "BÚSQUEDA EXACTA" else "Coincidencia parcial", style = MaterialTheme.typography.labelMedium) },
+                                leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null, modifier = Modifier.size(16.dp)) },
+                                colors = FilterChipDefaults.filterChipColors(
+                                    containerColor = ObsidianSurface,
+                                    selectedContainerColor = AmberContainer,
+                                    labelColor = InkSecondary,
+                                    selectedLabelColor = AmberPrimary,
+                                ),
+                                border = FilterChipDefaults.filterChipBorder(
+                                    enabled = true,
+                                    selected = exactMatch,
+                                    borderColor = ObsidianStroke,
+                                    selectedBorderColor = AmberPrimary,
+                                ),
+                            )
+                            if (exactMatch) {
+                                Text("Nombre o ruta completa", color = InkTertiary, style = MaterialTheme.typography.labelSmall)
+                            }
+                        }
                     }
 
                     item(key = "fst_filters") {
@@ -563,7 +599,7 @@ fun FstExplorerScreen(
 
                     item(key = "fst_list_header") {
                         StudioSectionHeader(
-                            title = if (treeMode && query.isBlank() && selectedFilter == FstFilterCategory.ALL) "CONTENIDO DE CARPETA" else "ENTRADAS DEL DISCO",
+                            title = if (exactMatch && query.isNotBlank()) "RESULTADOS EXACTOS" else if (treeMode && query.isBlank() && selectedFilter == FstFilterCategory.ALL) "CONTENIDO DE CARPETA" else "ENTRADAS DEL DISCO",
                             trailingText = "${filteredEntries.size} elementos",
                         )
                     }
@@ -573,7 +609,7 @@ fun FstExplorerScreen(
                             StudioEmptyBanner(
                                 icon = Icons.Rounded.Search,
                                 title = "Sin elementos",
-                                body = "Esta carpeta o filtro no contiene archivos coincidentes.",
+                                body = if (exactMatch && query.isNotBlank()) "No existe una entrada cuyo nombre o ruta completa coincida exactamente. Comprueba la extensión y la ruta." else "Esta carpeta o filtro no contiene archivos coincidentes.",
                             )
                         }
                     } else {
