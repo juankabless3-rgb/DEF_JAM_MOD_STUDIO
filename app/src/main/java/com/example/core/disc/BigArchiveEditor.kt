@@ -66,7 +66,7 @@ object BigArchiveEditor {
                         entry.offset.toInt(),
                         minOf(entry.offset + entry.size, entry.offset + 96L).toInt(),
                     ).toString(Charsets.UTF_8)
-                    text.filter { it == '\\n' || it == '\\r' || it == '\\t' || it >= ' ' }
+                    text.filter { it == '\n' || it == '\r' || it == '\t' || it >= ' ' }
                         .take(96).ifBlank { null }
                 } else null
                 EntryAnalysis(entry, kind, sample.take(8).joinToString(" ") { "%02X".format(it) }, preview)
