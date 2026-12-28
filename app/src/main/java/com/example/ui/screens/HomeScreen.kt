@@ -388,6 +388,43 @@ fun HomeScreen(
 }
 
 @Composable
+private fun ResourceScanCard(
+    report: com.example.core.mod.AutomaticResourceScanner.Report?,
+    isScanning: Boolean,
+    enabled: Boolean,
+    onScan: () -> Unit,
+) {
+    Surface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp), color = ObsidianTile, border = BorderStroke(1.dp, ObsidianTileBorder)) {
+        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            StudioSectionHeader(title = "ESCÁNER AUTOMÁTICO DE RECURSOS", trailingText = report?.candidates?.size?.let { "${it} CANDIDATOS" } ?: "SIN ANALIZAR")
+            Text("Detecta archivos ejecutables, contenedores BIG/VIV, gráficos, audio y datos dentro de la tabla FST.", color = InkSecondary, style = MaterialTheme.typography.bodySmall)
+            Button(onClick = onScan, enabled = enabled && !isScanning, modifier = Modifier.fillMaxWidth()) {
+                Text(if (isScanning) "ANALIZANDO..." else if (report == null) "ESCANEAR JUEGO" else "VOLVER A ESCANEAR")
+            }
+            if (report != null) {
+                Text("${report.totalFiles} archivos examinados", color = InkPrimary, style = MaterialTheme.typography.titleSmall)
+                report.countsByCategory.filterValues { it > 0 }.forEach { (category, count) ->
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text(category.label, color = InkSecondary, style = MaterialTheme.typography.bodySmall)
+                        Text(count.toString(), color = AmberPrimary, style = MaterialTheme.typography.labelLarge)
+                    }
+                }
+                report.candidates.take(12).forEach { candidate ->
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(candidate.name, color = InkPrimary, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text("${candidate.category.label} • ${candidate.format} • ${candidate.readiness.label}", color = InkTertiary, style = MaterialTheme.typography.labelSmall)
+                        Text(candidate.reason, color = InkSecondary, style = MaterialTheme.typography.bodySmall)
+                    }
+                    HorizontalDivider(color = ObsidianStroke)
+                }
+                if (report.candidates.size > 12) Text("Se muestran 12 de ${report.candidates.size} candidatos. El informe conserva el catálogo completo.", color = InkTertiary, style = MaterialTheme.typography.labelSmall)
+                report.warnings.forEach { Text("• $it", color = WarningAmber, style = MaterialTheme.typography.bodySmall) }
+            }
+        }
+    }
+}
+
+@Composable
 private fun StudioHeaderBar(
     activeDisc: DiscImageRecord?,
     isBusy: Boolean,
