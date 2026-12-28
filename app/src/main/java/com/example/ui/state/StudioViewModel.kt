@@ -135,7 +135,15 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
             _resourceScanReport,
             _isResourceScanning,
             modManagerFlow,
-        ) { mods, dol, report, cmp, scan, scanning, mm ->
+        ) { values ->
+            @Suppress("UNCHECKED_CAST")
+            val mods = values[0] as List<StagedModRecord>
+            val dol = values[1] as DolHeaderInfo?
+            val report = values[2] as ResourceInspectionReport?
+            val cmp = values[3] as BinaryComparisonResult?
+            val scan = values[4] as AutomaticResourceScanner.Report?
+            val scanning = values[5] as Boolean
+            val mm = values[6] as ModManagerState
             QuadState(mods, dol, report, cmp, scan, scanning, mm)
         }
 
