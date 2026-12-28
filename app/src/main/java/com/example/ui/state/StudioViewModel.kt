@@ -133,9 +133,10 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
             _inspectedResource,
             _comparisonResult,
             _resourceScanReport,
+            _isResourceScanning,
             modManagerFlow,
-        ) { mods, dol, report, cmp, scan, mm ->
-            QuadState(mods, dol, report, cmp, scan, mm)
+        ) { mods, dol, report, cmp, scan, scanning, mm ->
+            QuadState(mods, dol, report, cmp, scan, scanning, mm)
         }
 
         uiState = combine(
@@ -175,7 +176,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                 inspectedResource = extras.report,
                 comparisonResult = extras.comparison,
                 resourceScanReport = extras.resourceScan,
-                isResourceScanning = _isResourceScanning.value,
+                isResourceScanning = extras.isResourceScanning,
                 fstResult = fst,
                 isFstLoading = fstLoading,
                 fstError = fstErr,
@@ -216,6 +217,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         val report: ResourceInspectionReport?,
         val comparison: BinaryComparisonResult?,
         val resourceScan: AutomaticResourceScanner.Report?,
+        val isResourceScanning: Boolean,
         val mm: ModManagerState,
     )
 
