@@ -15,7 +15,7 @@ object BigArchiveEditor {
     data class Archive(
         val magic: String,
         val declaredSize: Long,
-        val headerSize: Long,
+        val dataOffset: Long,
         val reserved: ByteArray,
         val entries: List<Entry>,
         private val source: ByteArray,
@@ -82,26 +82,26 @@ object BigArchiveEditor {
         require(magic == "BIGF" || magic == "BIG4") { "Firma no compatible: " + magic }
         val declaredSize = u32(bytes, 4)
         val count = u32(bytes, 8)
-        val headerSize = u32(bytes, 12)
+        val dataOffset = u32(bytes, 12)
         require(declaredSize == bytes.size.toLong()) {
             "Tamaño declarado (" + declaredSize + ") distinto del tamaño real (" + bytes.size + ")."
         }
         require(count in 1..MAX_ENTRIES.toLong()) { "Cantidad de entradas fuera de rango: " + count }
-        require(headerSize in FIXED_HEADER_SIZE.toLong()..bytes.size.toLong()) { "Tamaño de tabla/cabecera inválido." }
+        require(dataOffset in FIXED_HEADER_SIZE.toLong()..bytes.size.toLong()) { "Offset inicial de datos inválido." }
         val entries = ArrayList<Entry>(count.toInt())
         var pos = FIXED_HEADER_SIZE
         repeat(count.toInt()) { index ->
-            require(pos + 9 <= headerSize) { "Tabla BIGF truncada en la entrada " + index + "." }
+            require(pos + 9 <= dataOffset) { "Tabla BIGF truncada en la entrada " + index + "." }
             val offset = u32(bytes, pos)
             val size = u32(bytes, pos + 4)
             pos += 8
             val nameStart = pos
-            while (pos < headerSize && bytes[pos] != 0.toByte() && pos - nameStart <= MAX_NAME_BYTES) pos++
-            require(pos < headerSize && bytes[pos] == 0.toByte()) { "Nombre interno truncado en entrada " + index + "." }
+            while (pos < dataOffset && bytes[pos] != 0.toByte() && pos - nameStart <= MAX_NAME_BYTES) pos++
+            require(pos < dataOffset && bytes[pos] == 0.toByte()) { "Nombre interno truncado en entrada " + index + "." }
             val name = String(bytes, nameStart, pos - nameStart, ASCII)
             require(name.isNotBlank()) { "Nombre vacío en entrada " + index + "." }
             pos++
-            require(offset >= headerSize && offset <= bytes.size.toLong()) { "Offset inválido en " + name + "." }
+            require(offset >= dataOffset && offset <= bytes.size.toLong()) { "Offset inválido en " + name + "." }
             require(size <= bytes.size.toLong() - offset) { "Rango fuera del archivo en " + name + "." }
             entries.add(Entry(name, offset, size, index))
         }
@@ -112,7 +112,8 @@ object BigArchiveEditor {
                 "Las entradas " + sorted[i - 1].name + " y " + sorted[i].name + " se solapan."
             }
         }
-        return Archive(magic, declaredSize, headerSize, bytes.copyOfRange(12, 16), entries, bytes.copyOf())
+        require(pos <= dataOffset) { "La tabla de entradas excede el offset de datos." }
+        return Archive(magic, declaredSize, dataOffset, bytes.copyOfRange(12, 16), entries, bytes.copyOf())
     }
 
     private fun u32(bytes: ByteArray, offset: Int): Long {
