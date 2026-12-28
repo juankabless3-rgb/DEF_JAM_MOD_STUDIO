@@ -126,6 +126,15 @@ private enum class FstFilterCategory(val label: String) {
     DIRS("Carpetas"),
 }
 
+private enum class FstQuickTarget(val label: String, val extensions: Set<String>) {
+    ALL("Todos", emptySet()),
+    CONTAINERS("VIV / BIG", setOf("viv", "big", "arc", "szs")),
+    TEXTURES("Texturas", setOf("dds", "fsh", "tpl", "txd", "tex")),
+    AUDIO("Audio", setOf("adx", "dsp", "ast", "mus", "asf", "bnk", "sfx", "abk", "mpf", "wav")),
+    DATA("Datos", setOf("xml", "dat", "hdr", "bin")),
+    CODE("DOL / REL", setOf("dol", "rel")),
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun FstExplorerScreen(
@@ -146,6 +155,7 @@ fun FstExplorerScreen(
     var query by remember { mutableStateOf("") }
     var exactMatch by remember { mutableStateOf(false) }
     var selectedFilter by remember { mutableStateOf(FstFilterCategory.ALL) }
+    var quickTarget by remember { mutableStateOf(FstQuickTarget.ALL) }
     var treeMode by remember { mutableStateOf(true) }
     var currentDirIndex by remember(activeDisc?.id) { mutableStateOf(0) }
     var multiSelectMode by remember { mutableStateOf(false) }
@@ -180,7 +190,7 @@ fun FstExplorerScreen(
         }
     }
 
-    val filteredEntries by remember(fstResult, query, exactMatch, selectedFilter, treeMode, currentDirEntry) {
+    val filteredEntries by remember(fstResult, query, exactMatch, selectedFilter, quickTarget, treeMode, currentDirEntry) {
         derivedStateOf {
             val raw = fstResult?.entries.orEmpty()
             val trimmed = query.trim().lowercase()
@@ -199,6 +209,9 @@ fun FstExplorerScreen(
 
             source.asSequence()
                 .filter { entry ->
+                    if (quickTarget != FstQuickTarget.ALL &&
+                        (entry.isDirectory || entry.extension !in quickTarget.extensions)
+                    ) return@filter false
                     when (selectedFilter) {
                         FstFilterCategory.ALL -> true
                         FstFilterCategory.AUDIO -> !entry.isDirectory && entry.extension in setOf("adx", "dsp", "ast", "mus", "asf", "bnk", "sfx", "abk", "mpf", "wav")
@@ -505,6 +518,61 @@ fun FstExplorerScreen(
                             if (exactMatch) {
                                 Text("Nombre o ruta completa", color = InkTertiary, style = MaterialTheme.typography.labelSmall)
                             }
+                        }
+                    }
+
+                    item(key = "fst_quick_targets") {
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text(
+                                "ACCESO RÁPIDO A ARCHIVOS PARA MODIFICAR",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = AmberSoft,
+                                fontWeight = FontWeight.Bold,
+                            )
+                            Row(
+                                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                FstQuickTarget.entries.forEach { target ->
+                                    FilterChip(
+                                        selected = quickTarget == target,
+                                        onClick = {
+                                            quickTarget = target
+                                            query = ""
+                                            exactMatch = false
+                                            treeMode = false
+                                            if (target != FstQuickTarget.ALL) selectedFilter = FstFilterCategory.ALL
+                                        },
+                                        label = { Text(target.label, style = MaterialTheme.typography.labelMedium, maxLines = 1, softWrap = false) },
+                                        colors = FilterChipDefaults.filterChipColors(
+                                            containerColor = ObsidianSurface,
+                                            selectedContainerColor = AmberContainer,
+                                            labelColor = InkSecondary,
+                                            selectedLabelColor = AmberPrimary,
+                                        ),
+                                        border = FilterChipDefaults.filterChipBorder(
+                                            enabled = true,
+                                            selected = quickTarget == target,
+                                            borderColor = ObsidianStroke,
+                                            selectedBorderColor = AmberPrimary,
+                                        ),
+                                        modifier = Modifier.height(44.dp),
+                                    )
+                                }
+                            }
+                            Text(
+                                when (quickTarget) {
+                                    FstQuickTarget.ALL -> "Muestra todos los archivos. Usa los accesos rápidos para reducir la lista por tipo."
+                                    FstQuickTarget.CONTAINERS -> "Localiza contenedores .VIV y .BIG. Sus archivos internos requieren abrir el contenedor."
+                                    FstQuickTarget.TEXTURES -> "Localiza posibles recursos gráficos; no todos son texturas editables."
+                                    FstQuickTarget.AUDIO -> "Localiza bancos y archivos de audio."
+                                    FstQuickTarget.DATA -> "Localiza datos y metadatos como XML, DAT y HDR."
+                                    FstQuickTarget.CODE -> "Localiza ejecutables y módulos del juego."
+                                },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = InkTertiary,
+                            )
                         }
                     }
 
