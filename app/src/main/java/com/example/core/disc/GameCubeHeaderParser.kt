@@ -14,6 +14,8 @@ object GameCubeHeaderParser {
     const val WII_MAGIC = 0x5D1C9EA3L
 
     private val knownDefJamTitles = mapOf(
+        "GNWE69" to "Def Jam: Fight for NY",
+        "GNWP69" to "Def Jam: Fight for NY",
         "GNYE69" to "Def Jam: Fight for NY",
         "GNYP69" to "Def Jam: Fight for NY",
         "GNYJ69" to "Def Jam: Fight for NY",
