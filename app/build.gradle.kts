@@ -46,6 +46,8 @@ android {
     debug {
       // Do not remove or modify this signingConfig assignment. It is necessary for Android apps in
       // AI Studio.
+      // Separate ID avoids signature conflicts with release-signed installations.
+      applicationIdSuffix = ".debug"
       signingConfig = signingConfigs.getByName("debug")
     }
   }
