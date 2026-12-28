@@ -12,6 +12,35 @@ object BigArchiveEditor {
 
     data class Entry(val name: String, val offset: Long, val size: Long, val index: Int)
 
+    enum class PayloadKind(val label: String) {
+        XML_OR_TEXT("Texto / XML"),
+        PNG("Imagen PNG"),
+        JPEG("Imagen JPEG"),
+        DDS("Textura DDS"),
+        RIFF("Contenedor RIFF"),
+        OGG("Audio OGG"),
+        ADX_CANDIDATE("Posible audio ADX"),
+        UNKNOWN("Formato interno no identificado"),
+    }
+
+    data class EntryAnalysis(
+        val entry: Entry,
+        val kind: PayloadKind,
+        val signatureHex: String,
+        val preview: String?,
+    )
+
+    data class Analysis(
+        val magic: String,
+        val declaredSize: Long,
+        val dataOffset: Long,
+        val entryCount: Int,
+        val totalPayloadBytes: Long,
+        val duplicateNames: List<String>,
+        val entries: List<EntryAnalysis>,
+        val warnings: List<String>,
+    )
+
     data class Archive(
         val magic: String,
         val declaredSize: Long,
@@ -19,6 +48,47 @@ object BigArchiveEditor {
         val entries: List<Entry>,
         private val source: ByteArray,
     ) {
+
+        /**
+         * Read-only structural analysis. Signature matches are deliberately conservative:
+         * they identify recognizable byte patterns, not guaranteed editable resources.
+         */
+        fun analyze(): Analysis {
+            val duplicateNames = entries.groupBy { it.name }.filterValues { it.size > 1 }.keys.toList()
+            val analyzed = entries.map { entry ->
+                val sample = source.copyOfRange(
+                    entry.offset.toInt(),
+                    minOf(entry.offset + entry.size, entry.offset + 16L).toInt(),
+                )
+                val kind = detectPayloadKind(sample)
+                val preview = if (kind == PayloadKind.XML_OR_TEXT) {
+                    val text = source.copyOfRange(
+                        entry.offset.toInt(),
+                        minOf(entry.offset + entry.size, entry.offset + 96L).toInt(),
+                    ).toString(Charsets.UTF_8)
+                    text.filter { it == '\\n' || it == '\\r' || it == '\\t' || it >= ' ' }
+                        .take(96).ifBlank { null }
+                } else null
+                EntryAnalysis(entry, kind, sample.take(8).joinToString(" ") { "%02X".format(it) }, preview)
+            }
+            val warnings = buildList {
+                if (duplicateNames.isNotEmpty()) add("Hay nombres internos duplicados; no se permite sustituirlos por nombre.")
+                if (entries.any { it.size == 0L }) add("Hay entradas vacías.")
+                add("La firma detectada no garantiza que el recurso sea editable ni que el juego acepte una sustitución.")
+                if (magic == "BIG4") add("BIG4 se reconoce por cabecera, pero sus variantes deben validarse con archivos reales del juego.")
+            }
+            return Analysis(
+                magic = magic,
+                declaredSize = declaredSize,
+                dataOffset = dataOffset,
+                entryCount = entries.size,
+                totalPayloadBytes = entries.sumOf { it.size },
+                duplicateNames = duplicateNames,
+                entries = analyzed,
+                warnings = warnings,
+            )
+        }
+
         fun readEntry(entry: Entry): ByteArray {
             require(entries.any { it.index == entry.index && it.name == entry.name }) {
                 "La entrada no pertenece a este archivo."
@@ -112,6 +182,28 @@ object BigArchiveEditor {
         }
         require(pos <= dataOffset) { "La tabla de entradas excede el offset de datos." }
         return Archive(magic, declaredSize, dataOffset, entries, bytes.copyOf())
+    }
+
+
+    private fun detectPayloadKind(sample: ByteArray): PayloadKind {
+        if (sample.isEmpty()) return PayloadKind.UNKNOWN
+        if (sample.size >= 8 && sample.copyOfRange(0, 8).contentEquals(
+                byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A)
+            )) return PayloadKind.PNG
+        if (sample.size >= 3 && sample[0] == 0xFF.toByte() &&
+            sample[1] == 0xD8.toByte() && sample[2] == 0xFF.toByte()
+        ) return PayloadKind.JPEG
+        if (sample.size >= 4 && String(sample, 0, 4, ASCII) == "DDS ") return PayloadKind.DDS
+        if (sample.size >= 4 && String(sample, 0, 4, ASCII) == "RIFF") return PayloadKind.RIFF
+        if (sample.size >= 4 && String(sample, 0, 4, ASCII) == "OggS") return PayloadKind.OGG
+        if (sample[0] == 0x80.toByte()) return PayloadKind.ADX_CANDIDATE
+        val first = sample.firstOrNull { it != 0x20.toByte() && it != 0x09.toByte() &&
+            it != 0x0A.toByte() && it != 0x0D.toByte() }?.toInt()?.toChar()
+        if (first == '<' || sample.all { b ->
+                val ch = b.toInt() and 0xFF
+                ch == 9 || ch == 10 || ch == 13 || ch in 32..126
+            }) return PayloadKind.XML_OR_TEXT
+        return PayloadKind.UNKNOWN
     }
 
     private fun u32(bytes: ByteArray, offset: Int): Long {
